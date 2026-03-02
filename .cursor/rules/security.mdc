@@ -1,0 +1,106 @@
+---
+description: Правила безопасности и работа с конфиденциальными данными
+alwaysApply: true
+---
+
+# Безопасность
+
+## Пароли и хеширование
+
+```typescript
+// ✅ ХОРОШО - использовать bcrypt
+const hashedPassword = await this.bcryptService.hashPassword(password);
+const isValid = await this.bcryptService.compareHash(password, hash);
+
+// ❌ ПЛОХО - никогда не возвращать пароли
+const admin = await prisma.admin.findUnique({
+  where: { id },
+  // НЕ включать password в select!
+});
+```
+
+## JWT токены
+
+- Access токен - короткий TTL, в cookies без httpOnly
+- Refresh токен - длинный TTL, в httpOnly cookies
+- Хранить refresh токены в Redis с TTL
+
+```typescript
+// ✅ ХОРОШО
+response.cookie('access', accessToken, {
+  secure: true,
+  maxAge: Number(this.accessTTL) * 1000,
+});
+response.cookie('refresh', refreshToken, {
+  httpOnly: true,
+  secure: true,
+  path: '/api/auth/',
+  maxAge: Number(this.refreshTTL) * 1000,
+});
+```
+
+## Переменные окружения
+
+- Хранить секреты в `.env`
+- Никогда не коммитить `.env` в git
+- Проверять наличие обязательных переменных при старте
+
+```typescript
+// ✅ ХОРОШО
+const secret = process.env.JWT_SECRET;
+if (!secret) {
+  throw new Error('JWT_SECRET is required');
+}
+```
+
+## CORS
+
+```typescript
+// ✅ ХОРОШО - настроить CORS
+app.enableCors({
+  allowedHeaders: ['content-type'],
+  origin: process.env.ALLOWED_ORIGIN,
+  credentials: true,
+});
+```
+
+## Валидация входных данных
+
+- Всегда валидировать через `ValidationPipe`
+- Использовать `class-validator` в DTO
+- Санитизировать пользовательский ввод
+
+## Авторизация
+
+- Использовать Guards для проверки прав
+- RBAC через `@HasPermission` декоратор
+- Проверять блокировку пользователя в Guard
+
+```typescript
+// ✅ ХОРОШО
+@HasPermission(Permission.ADMIN_CREATE)
+@Post()
+async createAdmin(@Body() dto: CreateAdminDto) {
+  // ...
+}
+```
+
+## Логирование
+
+- НЕ логировать пароли, токены, секреты
+- Логировать попытки несанкционированного доступа
+- Использовать структурированное логирование
+
+```typescript
+// ✅ ХОРОШО
+this.logger.error('Login failed', { email, timestamp });
+
+// ❌ ПЛОХО
+this.logger.error('Login failed', { email, password });
+```
+
+## SQL Injection
+
+- Использовать Prisma - защищает автоматически
+- Избегать raw SQL запросов
+- Если нужен raw SQL - использовать параметризованные запросы

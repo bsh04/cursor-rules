@@ -1,0 +1,108 @@
+---
+description: Стандарты TypeScript кода
+globs: **/*.ts
+alwaysApply: false
+---
+
+# TypeScript Standards
+
+## Code style
+
+- Всегда используй фигурные скобки для `if`, `else`, `for`, `while` — никакого инлайн-синтаксиса.
+
+```typescript
+// ✅ ХОРОШО
+if (condition) {
+  return value;
+}
+
+// ❌ ПЛОХО
+if (condition) return value;
+```
+
+## Типы и интерфейсы
+
+- Создавать переиспользуемые типы в `lib/types/`
+- Использовать `type` для union types, `interface` для объектов
+
+```typescript
+// ✅ ХОРОШО
+export type TokenPayload = {
+  userId: string;
+  sessionId: string;
+  roles: string[];
+};
+
+export interface BaseRequest extends Request {
+  payload?: TokenPayload;
+}
+```
+
+## Типизация возвращаемых значений
+
+```typescript
+// ✅ ХОРОШО
+async login(data: LoginDto): Promise<string[]> {
+  // ...
+}
+
+// ❌ ПЛОХО - без типа возврата
+async login(data: LoginDto) {
+  // ...
+}
+```
+
+## Строгая типизация
+
+- Избегать `any` (в проекте отключен для гибкости)
+- Использовать `unknown` если тип неизвестен
+- Явно типизировать параметры функций
+
+## Enum vs Union Types
+
+```typescript
+// ✅ Enum для Prisma моделей
+enum OfferTool {
+  Link = 'Link',
+  Promocode = 'Promocode',
+}
+
+// ✅ Union type для TypeScript
+type Status = 'active' | 'inactive' | 'pending';
+```
+
+## Импорты
+
+- Использовать `type` импорты для типов
+
+```typescript
+import { Injectable } from '@nestjs/common';
+import type { BaseRequest } from '../types/request.types';
+```
+
+## Декораторы
+
+- Включен `experimentalDecorators`
+- Использовать для метаданных, валидации, DI
+
+## Nullable типы
+
+```typescript
+// ✅ ХОРОШО
+middleName?: string;
+refresh: string | undefined;
+
+// Проверка
+if (!admin) {
+  throw new UnauthorizedException();
+}
+```
+
+## Генерики
+
+```typescript
+// ✅ ХОРОШО
+async verifyToken<T>(token: string): Promise<T> {
+  return this.jwtService.verify<T>(token);
+}
+```

@@ -1,0 +1,49 @@
+---
+description: Паттерн View-моделей для API ответов
+globs: **/*.ts
+alwaysApply: false
+---
+
+# View-модели
+
+View-модель — тип данных, которые отдаются на фронт. Она может отличаться от Prisma-модели (например, `DateTime` в БД → `number` (timestamp) в API).
+
+## Правила
+
+- Создавать view-типы в `src/lib/types/`
+- Наследовать от Prisma-модели через `Omit` + переопределение полей
+- Использовать view-тип как возвращаемый тип сервисных методов
+- Маппер-функции хранить в `src/lib/helpers/map.helpers.ts`
+
+```typescript
+// src/lib/types/offer.types.ts
+import { Offer } from 'generated/prisma';
+
+export interface OfferView extends Omit<Offer, 'startAt' | 'endAt'> {
+  startAt: number | null;
+  endAt: number | null;
+}
+```
+
+```typescript
+// src/lib/helpers/map.helpers.ts
+export const mapOfferDates = <T extends { startAt?: Date | null; endAt?: Date | null }>(
+  offer: T,
+): Omit<T, 'startAt' | 'endAt'> & { startAt: number | null; endAt: number | null } => ({
+  ...offer,
+  startAt: offer.startAt ? offer.startAt.getTime() : null,
+  endAt: offer.endAt ? offer.endAt.getTime() : null,
+});
+```
+
+```typescript
+// В сервисе — импорт и строгая типизация
+import { mapOfferDates } from '../../lib/helpers/map.helpers';
+
+async view(id: string): Promise<OfferView | null> { ... }
+```
+
+## Не делать
+
+- ❌ Убирать явные возвращаемые типы ради обхода ошибок
+- ❌ Возвращать Prisma-модель напрямую, если формат полей отличается от API-контракта

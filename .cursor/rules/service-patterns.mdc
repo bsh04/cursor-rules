@@ -1,0 +1,114 @@
+---
+description: Паттерны разработки сервисов
+globs: **/*.service.ts
+alwaysApply: false
+---
+
+# Service Patterns
+
+## Структура сервиса
+
+```typescript
+@Injectable()
+export class AdminAuthService {
+  // 1. Константы и конфигурация
+  private readonly accessTTL = process.env.JWT_ACCESS_TOKEN_TTL;
+
+  // 2. Dependency Injection через конструктор
+  constructor(
+    private jwtService: JwtService,
+    private redisService: RedisService,
+    private prismaService: PrismaService,
+  ) {}
+
+  // 3. Public методы для внешнего использования
+  async login(data: LoginDto): Promise<Tokens> {
+    // ...
+  }
+
+  // 4. Private методы для внутренней логики
+  private async generateTokens(payload: TokenPayload): Promise<Tokens> {
+    // ...
+  }
+}
+```
+
+## Разделение ответственности
+
+- **Service** - бизнес-логика
+- **Repository pattern** - при необходимости сложных запросов
+- **Helper functions** - вынести в `lib/helpers/`
+
+## Private методы
+
+- Использовать для инкапсуляции
+- Разбивать большие методы на маленькие
+- Называть понятно: `getAdminByToken`, `validatePassword`
+
+```typescript
+// ✅ ХОРОШО
+private async getAdminByToken(token: string) {
+  const payload = this.jwtService.decode<TokenPayload>(token);
+  return await this.prismaService.admin.findUnique({
+    where: { id: payload.userId },
+  });
+}
+```
+
+## Обработка ошибок
+
+```typescript
+// ✅ ХОРОШО
+if (!admin) {
+  throw new UnauthorizedException();
+}
+
+if (admin.isBlocked) {
+  throw new HttpException('Пользователь заблокирован', HttpStatus.BAD_REQUEST);
+}
+```
+
+## Проверка существования перед мутацией
+
+Перед update/delete всегда проверять существование записи:
+
+```typescript
+const existing = await this.prismaService.entity.findUnique({ where: { id } });
+if (!existing) {
+  throw new HttpException('Сущность не найдена', HttpStatus.NOT_FOUND);
+}
+```
+
+## Проверка уникальности при обновлении
+
+При обновлении unique-полей — проверять дубликат только если значение изменилось:
+
+```typescript
+if (body.systemName && body.systemName !== existing.systemName) {
+  const duplicate = await this.prismaService.entity.findUnique({
+    where: { systemName: body.systemName },
+  });
+  if (duplicate) {
+    throw new HttpException('Такое имя уже существует', HttpStatus.BAD_REQUEST);
+  }
+}
+```
+
+## Асинхронность
+
+- Всегда использовать `async/await`
+- Не забывать `await` перед асинхронными операциями
+- Использовать `Promise.all` для параллельных операций
+
+## Работа с Redis
+
+- Использовать централизованные ключи из `redis.keys.ts`
+- Устанавливать TTL для временных данных
+
+```typescript
+await this.redisService.set(
+  redisKeys.refresh(userId, sessionId),
+  refreshToken,
+  { expiration: { type: 'EX', value: Number(this.refreshTTL) } },
+);
+```
