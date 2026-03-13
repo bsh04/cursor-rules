@@ -1,0 +1,99 @@
+---
+description: Правила работы с Prisma ORM
+globs: **/*.service.ts,**/*.module.ts
+alwaysApply: false
+---
+
+# Prisma Usage
+
+## Return Models
+
+- Создавать переиспользуемые `select` объекты в `lib/return-models/`
+- Не возвращать пароли и чувствительные данные
+
+```typescript
+// ✅ ХОРОШО
+export const adminReturnModel = {
+  id: true,
+  email: true,
+  firstName: true,
+  lastName: true,
+  roles: {
+    select: {
+      id: true,
+      title: true,
+    },
+  },
+};
+
+// Использование
+const admin = await prisma.admin.findUnique({
+  where: { id },
+  select: adminReturnModel,
+});
+```
+
+## PrismaService
+
+- Внедрять через DI
+- Использовать транзакции для связанных операций
+
+```typescript
+await this.prismaService.$transaction(async (prisma) => {
+  await prisma.user.create({ data: userData });
+  await prisma.profile.create({ data: profileData });
+});
+```
+
+## Обработка ошибок
+
+- Использовать `PrismaClientExceptionFilter` глобально
+- Обрабатывать специфичные Prisma ошибки (P2002, P2025)
+
+## Миграции
+
+- Создавать миграции с осмысленными именами
+- Команды:
+  - `npm run prisma-generate` - генерация клиента
+  - `npm run prisma-migrate` - создание миграции
+  - `npm run prisma-migrate-deploy` - применение в prod
+
+## Генерация клиента
+
+- Путь output: `generated/prisma`
+- Перегенерировать после изменения схемы
+
+## Soft-delete через hidden
+
+Если сущность может иметь связанные записи, использовать поле `hidden Boolean @default(false)` вместо физического удаления:
+
+- `hide(id)` — ставит `hidden: true`, работает всегда
+- `show(id)` — ставит `hidden: false`, возврат из скрытого
+- `remove(id)` — физическое удаление только если нет связанных записей, иначе ошибка с предложением использовать скрытие
+- Список по умолчанию поддерживает фильтр `hidden` как опциональный query-параметр
+
+## Проверка связей перед удалением
+
+Перед физическим удалением проверять наличие связанных записей через `include` с `take: 1`:
+
+```typescript
+const existing = await this.prismaService.entity.findUnique({
+  where: { id },
+  include: { relatedEntities: { take: 1 } },
+});
+if (existing.relatedEntities.length > 0) {
+  throw new HttpException('Невозможно удалить, есть связанные записи', HttpStatus.BAD_REQUEST);
+}
+```
+
+## Seed
+
+Дефолтные данные добавлять в `prisma/seed.ts` через `upsert` (по уникальному полю):
+
+```typescript
+await prisma.entity.upsert({
+  where: { systemName: 'default' },
+  update: {},
+  create: { systemName: 'default', label: 'По умолчанию' },
+});
+```

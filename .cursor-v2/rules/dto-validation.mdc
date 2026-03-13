@@ -1,0 +1,106 @@
+---
+description: Правила создания и валидации DTO
+globs: **/*.dto.ts
+alwaysApply: false
+---
+
+# DTO и валидация
+
+## Структура DTO
+
+- Использовать `class-validator` для валидации
+- Именование: `{Action}{Entity}Dto` (например, `CreateUserDto`)
+- Хранить в файлах `*.dto.ts` рядом с модулем
+
+```typescript
+// ✅ ХОРОШО
+export class LoginRequestDto {
+  @IsEmail()
+  email: string;
+
+  @IsString()
+  @MinLength(6)
+  password: string;
+}
+```
+
+## Валидация
+
+- Использовать декораторы из `class-validator`
+- Добавлять кастомные сообщения об ошибках на русском
+
+```typescript
+@IsString({ message: 'Email должен быть строкой' })
+@IsNotEmpty({ message: 'Email обязателен' })
+email: string;
+```
+
+## Опциональные поля
+
+```typescript
+@IsOptional()
+@IsString()
+middleName?: string;
+```
+
+## Transform
+
+- Использовать `@Transform` для преобразования данных
+- Включить `transform: true` в `ValidationPipe`
+
+### Boolean query-параметры
+
+Query-параметры приходят как строки. Для boolean-фильтров использовать `@Transform`:
+
+```typescript
+@IsBoolean()
+@IsOptional()
+@Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
+hidden?: boolean;
+```
+
+## Вложенные объекты
+
+```typescript
+@ValidateNested()
+@Type(() => AddressDto)
+address: AddressDto;
+```
+
+### Массивы объектов
+
+Для валидации массивов вложенных объектов использовать `@IsArray` + `@ValidateNested({ each: true })` + `@Type`:
+
+```typescript
+class OptionDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  name: string;
+}
+
+export class CreateEntityDto {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => OptionDto)
+  @IsOptional()
+  options?: OptionDto[];
+}
+```
+
+## Json-поля Prisma
+
+При передаче class-validator DTO в Prisma для `Json`-полей требуется каст типа:
+
+```typescript
+return this.prismaService.entity.create({
+  data: { ...body, options: body.options as unknown as Prisma.InputJsonValue },
+});
+```
+
+## Частичные обновления
+
+```typescript
+export class UpdateUserDto extends PartialType(CreateUserDto) {}
+```

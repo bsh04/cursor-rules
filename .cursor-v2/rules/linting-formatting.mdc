@@ -1,0 +1,65 @@
+---
+description: Правила ESLint и Prettier
+alwaysApply: true
+---
+
+# Линтинг и форматирование
+
+## Перед коммитом
+
+Всегда проверять:
+
+```bash
+npm run lint      # ESLint проверка и автофикс
+npm run format    # Prettier форматирование
+```
+
+## Prettier настройки
+
+- **singleQuote**: `true` - одинарные кавычки
+- **trailingComma**: `all` - запятые везде
+- **tabWidth**: `2` - 2 пробела для отступов
+- **printWidth**: `160` - максимум 160 символов в строке
+- **semi**: `true` - точка с запятой обязательна
+
+```typescript
+// ✅ ХОРОШО
+const user = {
+  name: 'John',
+  email: 'john@example.com',
+};
+
+// ❌ ПЛОХО
+const user = {
+  name: "John",
+  email: "john@example.com"
+}
+```
+
+## ESLint правила
+
+- `@typescript-eslint/no-explicit-any`: `off` - any разрешён
+- `@typescript-eslint/no-floating-promises`: `warn` - предупреждение о неотловленных промисах
+- `@typescript-eslint/no-unsafe-argument`: `warn` - предупреждение о небезопасных аргументах
+
+## Исправление ошибок
+
+```bash
+# Автоматическое исправление
+npm run lint
+
+# Форматирование всех файлов
+npm run format
+```
+
+## Игнорирование файлов
+
+- `eslint.config.mjs` - игнорируется
+- `dist/` - автоматически игнорируется
+- `node_modules/` - автоматически игнорируется
+
+## Обязательные проверки
+
+- ✅ Перед созданием PR
+- ✅ После значительных изменений
+- ✅ При появлении красных подчеркиваний в IDE

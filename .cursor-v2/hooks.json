@@ -1,0 +1,28 @@
+{
+    "version": 1,
+    "hooks": {
+        "afterFileEdit": [
+            {
+                "command": "node .cursor/hooks/format-on-edit.js"
+            },
+            {
+                "command": "node .cursor/hooks/prisma-generate-on-edit.js"
+            },
+            {
+                "command": "node .cursor/hooks/sync-permissions-on-edit.js"
+            }
+        ],
+        "beforeReadFile": [
+            {
+                "command": "node .cursor/hooks/block-env-read.js",
+                "matcher": ".env"
+            }
+        ],
+        "beforeShellExecution": [
+            {
+                "command": "node .cursor/hooks/block-dangerous-shell.js",
+                "matcher": "git push|git reset|drop|format|del |prisma migrate reset|prisma db push"
+            }
+        ]
+    }
+}

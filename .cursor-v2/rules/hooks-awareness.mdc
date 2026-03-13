@@ -1,0 +1,31 @@
+# Cursor Hooks -- что знать агенту
+
+В проекте настроены хуки (`.cursor/hooks.json`), которые запускаются автоматически при действиях агента. Агент **не должен дублировать** то, что уже делают хуки.
+
+## afterFileEdit
+
+### format-on-edit.js
+- **Триггер**: любой `.ts`, `.js`, `.json` файл после редактирования
+- **Действие**: `npx prettier --write <file>`
+- **Следствие**: НЕ запускать `npm run format` или `prettier` вручную после правок. Файлы форматируются автоматически.
+
+### prisma-generate-on-edit.js
+- **Триггер**: `prisma/schema.prisma` после редактирования
+- **Действие**: `npx prisma generate`
+- **Следствие**: НЕ запускать `npx prisma generate` вручную после правки schema.prisma. Клиент генерируется автоматически. Если нужна миграция -- запускать `npx prisma migrate dev`, но **без** отдельного `prisma generate` после неё.
+
+### sync-permissions-on-edit.js
+- **Триггер**: `src/lib/constants/permission.constants.ts` после редактирования
+- **Действие**: `npm run prisma-seed` + `npm run generate-permissions`
+- **Следствие**: НЕ запускать seed/generate-permissions вручную после правки пермишенов. Синхронизация с БД и генерация типов происходят автоматически.
+
+## beforeReadFile
+
+### block-env-read.js
+- Блокирует чтение `.env*` файлов. Не пытаться читать `.env`.
+
+## beforeShellExecution
+
+### block-dangerous-shell.js
+- Блокирует: `git push --force`, `git reset --hard`, `DROP DATABASE/TABLE`, `prisma migrate reset`, `prisma db push --force-reset`
+- Не использовать эти команды.

@@ -1,0 +1,57 @@
+---
+description: Общие стандарты кода и принципы SOLID
+alwaysApply: true
+---
+
+# Общие стандарты кода
+
+## SOLID принципы
+
+### Single Responsibility Principle (SRP)
+- Каждый класс/сервис должен иметь одну ответственность
+- Разделять бизнес-логику, валидацию, работу с БД
+
+### Open/Closed Principle (OCP)
+- Использовать абстракции и интерфейсы для расширения функционала
+- Избегать модификации существующего кода
+
+### Liskov Substitution Principle (LSP)
+- Производные классы должны быть взаимозаменяемы с базовыми
+
+### Interface Segregation Principle (ISP)
+- Создавать специфичные интерфейсы вместо универсальных
+
+### Dependency Inversion Principle (DIP)
+- Зависеть от абстракций, а не от конкретных реализаций
+- Использовать Dependency Injection в NestJS
+
+## Обработка ошибок
+
+```typescript
+// ❌ ПЛОХО
+try {
+  await someAction();
+} catch (e) {}
+
+// ✅ ХОРОШО
+try {
+  await someAction();
+} catch (e) {
+  logger.error('Action failed', { error: e });
+  throw new HttpException('Message', HttpStatus.BAD_REQUEST);
+}
+```
+
+## Именование
+
+- **Классы/Интерфейсы**: PascalCase (`AdminAuthService`)
+- **Методы/Переменные**: camelCase (`getUserById`)
+- **Константы**: UPPER_SNAKE_CASE (`JWT_SECRET`)
+- **Файлы**: kebab-case (`admin-auth.service.ts`)
+- **Private методы**: начинать с `private` для инкапсуляции
+
+## Типизация
+
+- Всегда указывать типы возвращаемых значений методов
+- Использовать строгие типы вместо `any` (допускается `unknown`)
+- Создавать переиспользуемые типы в `lib/types/`

@@ -1,0 +1,148 @@
+---
+description: Паттерны и архитектура NestJS
+globs: **/*.ts
+alwaysApply: false
+---
+
+# NestJS Паттерны
+
+## Модульная структура
+
+```typescript
+@Module({
+  imports: [CommonModule],
+  controllers: [FeatureController],
+  providers: [FeatureService],
+  exports: [FeatureService],
+})
+export class FeatureModule {}
+```
+
+## Dependency Injection
+
+```typescript
+// ✅ ХОРОШО - внедрение через конструктор
+@Injectable()
+export class UserService {
+  constructor(
+    private prismaService: PrismaService,
+    private redisService: RedisService,
+  ) {}
+}
+```
+
+## Сервисы (Services)
+
+- **Private методы** для внутренней логики
+- **Public методы** только для контроллеров
+- Один сервис = одна доменная область
+- Инкапсулировать бизнес-логику
+
+```typescript
+@Injectable()
+export class AdminAuthService {
+  // Public методы для контроллера
+  async login(data: LoginDto): Promise<Tokens> {
+    return this.generateTokens(admin);
+  }
+
+  // Private методы для инкапсуляции
+  private async generateTokens(payload: TokenPayload): Promise<Tokens> {
+    // ...
+  }
+}
+```
+
+## Guards (Охранники)
+
+- Использовать для аутентификации и авторизации
+- Бросать `UnauthorizedException` или `ForbiddenException`
+- Регистрировать глобально через `APP_GUARD` в `app.module.ts`
+
+## Decorators (Декораторы)
+
+- Создавать кастомные декораторы для метаданных
+- Использовать `SetMetadata` для передачи данных в Guards
+- Хранить в `src/decorators/`
+
+```typescript
+export const IsPublic = () => SetMetadata(IS_PUBLIC_KEY, true);
+export const HasPermission = (permissions: Permission[]) =>
+  SetMetadata(HAS_PERMISSIONS_KEY, permissions);
+```
+
+## Контроллеры
+
+- Тонкий слой - только маршрутизация
+- Вся логика в сервисах
+- Использовать DTO для валидации
+
+```typescript
+@Controller('auth')
+export class AuthController {
+  constructor(private authService: AuthService) {}
+
+  @Post('login')
+  async login(@Body() body: LoginDto, @Res() response: Response) {
+    return await this.authService.login(body, response);
+  }
+}
+```
+
+### Порядок роутов
+
+Статические и action-роуты объявлять **до** параметризованных, иначе NestJS будет матчить слово как параметр:
+
+```typescript
+// ✅ ХОРОШО — action-роуты перед :id
+@Put(':id/hide')
+async hide(@Param('id', new ParseUUIDPipe()) id: string) { ... }
+
+@Put(':id/show')
+async show(@Param('id', new ParseUUIDPipe()) id: string) { ... }
+
+@Put(':id')
+async update(@Param('id', new ParseUUIDPipe()) id: string) { ... }
+```
+
+### Action-эндпоинты
+
+Для действий над сущностью (изменение состояния) использовать формат `/:id/action`:
+
+```
+PUT /:id/hide   — скрытие
+PUT /:id/show   — возврат из скрытого
+PUT /:id/block  — блокировка
+```
+
+## Пермишены
+
+Новые пермишены добавлять в `src/lib/constants/permission.constants.ts` с группировкой:
+
+```typescript
+{
+  title: 'Название раздела',
+  systemName: 'ENTITY',
+  description: 'Управление сущностями',
+},
+{
+  title: 'Просмотр',
+  systemName: 'ENTITY_READ',
+  description: 'Просмотр сущностей',
+  parent: 'ENTITY',
+},
+{
+  title: 'Изменение',
+  systemName: 'ENTITY_UPDATE',
+  description: 'Создание и редактирование сущностей',
+  parent: 'ENTITY',
+},
+{
+  title: 'Удаление',
+  systemName: 'ENTITY_DELETE',
+  description: 'Удаление сущностей',
+  parent: 'ENTITY',
+},
+```
+
+После добавления — запустить seed для синхронизации с БД.
